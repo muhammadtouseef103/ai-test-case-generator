@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Test Case Generator</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--muted:#5f6b7a;--line:#e3e7ec;--brand:#2f5bea;--brand2:#1e40af;
+        --pos:#1a7f45;--neg:#b42318;--bnd:#9a5b00;--sec:#6b21a8;--usa:#0e7490}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
+  header{background:#fff;border-bottom:1px solid var(--line)}
+  .wrap{max-width:1100px;margin:0 auto;padding:20px}
+  h1{font-size:22px;margin:0}
+  header p{margin:4px 0 0;color:var(--muted);font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-top:18px}
+  label{font-weight:600;font-size:14px;display:block;margin-bottom:6px}
+  textarea{width:100%;min-height:130px;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px;resize:vertical}
+  textarea:focus{outline:2px solid #c7d4fb;border-color:var(--brand)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  button{border:0;border-radius:8px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer}
+  .primary{background:var(--brand);color:#fff;font-weight:600}
+  .primary:hover{background:var(--brand2)}
+  .ghost{background:#eef1f6;color:var(--ink)}
+  .ghost:hover{background:#e2e7ef}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{font-size:12px;background:#eef1f6;border-radius:999px;padding:5px 10px;cursor:pointer;border:1px solid transparent}
+  .chip:hover{border-color:var(--brand)}
+  .stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .stat{font-size:13px;padding:4px 10px;border-radius:6px;background:#f1f3f6}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{border-bottom:1px solid var(--line);text-align:left;vertical-align:top;padding:9px 8px}
+  th{background:#f8f9fb;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+  td ol{margin:0;padding-left:18px}
+  td:first-child{white-space:nowrap}
+  .tag{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+  .Positive{color:var(--pos);background:#e7f6ed}.Negative{color:var(--neg);background:#fdecea}
+  .Boundary{color:var(--bnd);background:#fff4e0}.Security{color:var(--sec);background:#f3e8ff}.Usability{color:var(--usa);background:#e0f5f9}
+  .prio-High{font-weight:700}.prio-Low{color:var(--muted)}
+  .muted{color:var(--muted);font-size:13px}
+  .empty{color:var(--muted);text-align:center;padding:30px}
+  .tablewrap{overflow-x:auto}
+  footer{color:var(--muted);font-size:12.5px;text-align:center;padding:24px}
+  @media (max-width:700px){th:nth-child(5),td:nth-child(5){display:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>AI Test Case Generator</h1>
+  <p>Paste a requirement or user story and get structured manual test cases: positive, negative, boundary, security and usability.</p>
+</div></header>
+
+<main class="wrap">
+  <section class="card">
+    <label for="req">Requirement / user story</label>
+    <textarea id="req" placeholder="Example: As a user, I want to log in with my email and password so that I can access my dashboard. Password must be at least 8 characters."></textarea>
+    <div class="row">
+      <span class="muted">Try an example:</span>
+      <div class="chips">
+        <span class="chip" data-ex="login">Login</span>
+        <span class="chip" data-ex="register">Registration</span>
+        <span class="chip" data-ex="checkout">Checkout</span>
+        <span class="chip" data-ex="upload">File upload</span>
+      </div>
+    </div>
+    <div class="row">
+      <button class="primary" id="go">Generate test cases</button>
+      <button class="ghost" id="csv" disabled>Download CSV (Excel)</button>
+      <button class="ghost" id="copy" disabled>Copy as table</button>
+      <span class="muted" id="modeNote"></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="stats" id="stats"></div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>ID</th><th>Title</th><th>Type</th><th>Priority</th><th>Preconditions</th><th>Steps</th><th>Expected result</th></tr></thead>
+        <tbody id="out"><tr><td colspan="7" class="empty">Your test cases will appear here.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<footer>Built by Muhammad Touseef · Python, FastAPI and the Claude API · Offline rules mode uses standard QA techniques (equivalence partitioning, boundary value analysis, security and usability checks).</footer>
+
+<script>
+const EXAMPLES = {
+  login: "As a registered user, I want to log in with my email and password so that I can access my dashboard. Password must be 8 to 20 characters. After 5 failed attempts the account is locked for 15 minutes. There is a 'Forgot password' link.",
+  register: "As a new visitor, I want to sign up with my full name, email, phone number and password so that I can create an account. Email must be unique. Phone number must be 11 digits.",
+  checkout: "As a customer, I want to review my cart, enter my address and pay by card at checkout so that my order is placed. Quantity must be between 1 and 10 per item.",
+  upload: "As a user, I want to upload my profile picture (JPG or PNG, max 2 MB) and search for other users by name."
+};
+
+// ---- Rules engine (same logic as generator.py) ----
+const FIELD_RULES = {
+  email:["Email","user@@mail","a 254-character email address"],
+  password:["Password","123","a password of exactly the minimum allowed length"],
+  phone:["Phone number","abc123","a number with one digit fewer than required"],
+  mobile:["Mobile number","abc123","a number with one digit fewer than required"],
+  name:["Name","@@##","a 1-character name and a name of the maximum allowed length"],
+  username:["Username","a b c","a username of the minimum and maximum allowed length"],
+  date:["Date","31/02/2026","the earliest and latest allowed date"],
+  amount:["Amount","-50","0, the minimum and the maximum allowed amount"],
+  price:["Price","-1","0 and the maximum allowed price"],
+  quantity:["Quantity","-1","0, 1 and the maximum allowed quantity"],
+  age:["Age","-5","the minimum and maximum allowed age"],
+  address:["Address","","an address of the maximum allowed length"],
+  otp:["OTP code","12ab","an OTP with one digit fewer and one digit more than required"],
+  cnic:["CNIC","12345","a CNIC with one digit fewer than 13"]
+};
+const ACTION_RULES = [["login","Login"],["log in","Login"],["sign in","Login"],["register","Registration"],["sign up","Registration"],["signup","Registration"],["search","Search"],["upload","File upload"],["checkout","Checkout"],["payment","Payment"],["cart","Cart"],["forgot password","Forgot password"],["reset password","Password reset"],["logout","Logout"],["filter","Filter"],["download","Download"]];
+
+function detect(req){
+  const t=req.toLowerCase();
+  let fields=Object.keys(FIELD_RULES).filter(k=>new RegExp("\\b"+k+"s?\\b").test(t));
+  if(fields.includes("name") && !/\bnames?\b/.test(t.replace(/username/g,""))) fields=fields.filter(f=>f!=="name");
+  if(fields.includes("mobile") && fields.includes("phone")) fields=fields.filter(f=>f!=="mobile");
+  const actions=[]; for(const [k,v] of ACTION_RULES){ if(t.includes(k)&&!actions.includes(v)) actions.push(v); }
+  return {fields,actions};
+}
+
+function generateRules(req){
+  const {fields,actions}=detect(req);
+  const first=req.trim().split("\n")[0];
+  const feature=actions[0]||(first.length>40?first.slice(0,40)+"...":first)||"Feature";
+  const pre=`User is on the ${feature.toLowerCase()} page.`;
+  const cases=[];
+  const add=(title,type,priority,steps,expected,preconditions=pre)=>cases.push({id:"TC-"+String(cases.length+1).padStart(3,"0"),title,type,priority,preconditions,steps,expected});
+  const names=fields.map(f=>FIELD_RULES[f][0]);
+  if(names.length) add(`${feature} with all valid data`,"Positive","High",[...names.map(n=>`Enter a valid ${n.toLowerCase()}`),"Click the submit button"],`${feature} completes successfully and the user sees a success message or the next page.`);
+  else add(`${feature} works with valid input`,"Positive","High",["Perform the main action described in the requirement with valid input"],"The system behaves exactly as described in the requirement.");
+  for(const f of fields){
+    const [n,inv,bnd]=FIELD_RULES[f], l=n.toLowerCase();
+    add(`${n} left empty`,"Negative","High",[`Leave ${l} empty`,"Fill the other fields with valid data","Click the submit button"],`A clear validation message says that ${l} is required. The form is not submitted.`);
+    if(inv) add(`Invalid ${l} format`,"Negative","High",[`Enter '${inv}' in ${l}`,"Fill the other fields with valid data","Click the submit button"],`A validation message explains the correct ${l} format. The form is not submitted.`);
+    add(`${n} boundary values`,"Boundary","Medium",[`Try ${bnd}`,"Click the submit button","Repeat just inside and just outside the limit"],"Values inside the limit are accepted. Values outside the limit show a validation message.");
+    add(`${n} with leading and trailing spaces`,"Negative","Low",[`Enter a valid ${l} with spaces before and after it`,"Click the submit button"],"Spaces are trimmed or a clear message is shown. No server error occurs.");
+  }
+  if(actions.includes("Login")){
+    add("Login with wrong password","Negative","High",["Enter a registered email/username","Enter a wrong password","Click Login"],"An error message says the credentials are incorrect without revealing which one is wrong.");
+    add("Login with unregistered account","Negative","Medium",["Enter an email/username that is not registered","Enter any password","Click Login"],"A generic 'invalid credentials' message is shown.");
+    add("Account lock after repeated failed logins","Security","Medium",["Enter a wrong password 5 times in a row"],"The account is temporarily locked or a CAPTCHA appears, as defined by the security policy.");
+    add("Password field is masked","Security","Medium",["Type a password in the password field"],"Characters are shown as dots. A show/hide option works if provided.");
+  }
+  if(actions.includes("Registration")){
+    const idf=["email","phone","mobile","username"].find(f=>fields.includes(f)); const ident=idf?FIELD_RULES[idf][0].toLowerCase():"account details";
+    add(`Register with an already used ${ident}`,"Negative","High",[`Enter a ${ident} that is already registered`,"Fill the other fields with valid data","Submit"],`A message says the ${ident} is already in use. No duplicate account is created.`);
+  }
+  if(fields.includes("otp")){
+    add("Wrong OTP entered","Negative","High",["Request an OTP","Enter a different 6-digit code","Submit"],"An 'incorrect code' message is shown and the user stays on the OTP screen.");
+    add("Expired OTP","Security","High",["Request an OTP","Wait until the OTP expiry time passes","Enter the OTP","Submit"],"The OTP is rejected with an 'expired' message and the user can request a new one.");
+    add("Resend OTP","Positive","Medium",["Request an OTP","Click 'Resend code' after the waiting time","Enter the newest OTP"],"A new OTP is received, the old one stops working and the new one is accepted.");
+    add("Too many OTP attempts","Security","Medium",["Enter a wrong OTP repeatedly (e.g. 5 times)"],"Further attempts are blocked for a while, as defined by the security policy.");
+  }
+  if(actions.includes("Search")){
+    add("Search with no matching results","Negative","Medium",["Search for a term that does not exist, e.g. 'zzzzqqq'"],"A friendly 'no results found' message is shown.");
+    add("Search is case-insensitive","Positive","Low",["Search for an existing item in lowercase, then in UPPERCASE"],"Both searches return the same results.");
+  }
+  if(actions.includes("File upload")){
+    add("Upload a file of an unsupported type","Negative","High",["Choose a file with a type that is not allowed, e.g. .exe","Upload"],"The upload is rejected with a message listing the allowed file types.");
+    add("Upload a file larger than the size limit","Boundary","High",["Choose a file just above the maximum allowed size","Upload"],"The upload is rejected with a message stating the size limit.");
+  }
+  if(actions.includes("Payment")||actions.includes("Checkout")){
+    add("Payment with a declined card","Negative","High",["Add items and go to payment","Use a test card that is declined","Pay"],"A clear payment-failed message is shown and no order is created.");
+    add("Double click on Pay button","Negative","High",["Click the Pay button twice quickly"],"Only one payment and one order are created.");
+  }
+  if(actions.includes("Forgot password")||actions.includes("Password reset")) add("Reset link expires","Security","Medium",["Request a password reset","Wait until the link expiry time passes","Open the link"],"The link is rejected and the user can request a new one.");
+  if(fields.length){
+    add("SQL injection in text fields","Security","High",["Enter ' OR '1'='1 in each text field","Submit"],"Input is rejected or treated as plain text. No data is exposed and no server error occurs.");
+    add("Script injection (XSS) in text fields","Security","High",["Enter <script>alert(1)<\/script> in each text field","Submit","Open any page that shows this value"],"The script is not executed. The text is shown safely or rejected.");
+  }
+  add("Behaviour on page refresh / back button","Usability","Low",["Fill in part of the form or start the action","Press browser back or refresh"],"No duplicate submission happens and the user is not shown an error page.");
+  add("Works on mobile screen size","Usability","Medium",["Open the page on a mobile device or 375px wide browser window","Repeat the happy path test"],"All elements are visible and usable without horizontal scrolling.");
+  add("Keyboard-only use","Usability","Low",["Use only Tab, Shift+Tab and Enter to complete the main action"],"All fields and buttons can be reached and used in a logical order.");
+  return cases;
+}
+
+// ---- UI ----
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let current=[];
+
+async function run(){
+  const req=$("req").value.trim();
+  if(!req){ $("req").focus(); return; }
+  let cases=null, mode="rules";
+  // When served by the FastAPI backend, use it (AI mode if an API key is set on the server).
+  if(location.protocol.startsWith("http") && !location.hostname.endsWith("claude.ai") && !location.hostname.includes("claudeusercontent")){
+    try{
+      const r=await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({requirement:req,mode:"auto"})});
+      if(r.ok){ const j=await r.json(); cases=j.test_cases; mode=j.mode; }
+    }catch(e){}
+  }
+  if(!cases) cases=generateRules(req);
+  current=cases; render(cases, mode);
+}
+
+function render(cases, mode){
+  const counts={}; cases.forEach(c=>counts[c.type]=(counts[c.type]||0)+1);
+  $("stats").innerHTML=`<span class="stat"><b>${cases.length}</b> test cases</span>`+Object.entries(counts).map(([k,v])=>`<span class="stat tag ${k}">${k}: ${v}</span>`).join("");
+  $("out").innerHTML=cases.map(c=>`<tr><td>${esc(c.id)}</td><td>${esc(c.title)}</td><td><span class="tag ${esc(c.type)}">${esc(c.type)}</span></td><td class="prio-${esc(c.priority)}">${esc(c.priority)}</td><td>${esc(c.preconditions)}</td><td><ol>${c.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></td><td>${esc(c.expected)}</td></tr>`).join("");
+  $("modeNote").textContent= mode==="ai" ? "Generated with Claude AI" : "Generated with the offline rules engine";
+  $("csv").disabled=$("copy").disabled=false;
+}
+
+function toCSV(cases){
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const head=["ID","Title","Type","Priority","Preconditions","Steps","Expected result"];
+  const rows=cases.map(c=>[c.id,c.title,c.type,c.priority,c.preconditions,c.steps.map((s,i)=>`${i+1}. ${s}`).join("\n"),c.expected].map(q).join(","));
+  return "﻿"+[head.map(q).join(","),...rows].join("\r\n");
+}
+
+$("go").onclick=run;
+let dl=null;
+if(window.claude && window.claude.use){ window.claude.use("downloads").then(d=>{dl=d;}).catch(()=>{}); }
+$("csv").onclick=async()=>{
+  const data=toCSV(current);
+  if(dl){ try{ await dl.save({filename:"test_cases.csv", data}); }catch(e){} return; }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([data],{type:"text/csv"})); a.download="test_cases.csv"; a.click();
+};
+$("copy").onclick=async()=>{
+  const tsv=["ID\tTitle\tType\tPriority\tSteps\tExpected result",...current.map(c=>[c.id,c.title,c.type,c.priority,c.steps.map((s,i)=>`${i+1}. ${s}`).join(" "),c.expected].join("\t"))].join("\n");
+  try{ await navigator.clipboard.writeText(tsv); $("copy").textContent="Copied!"; }catch(e){ $("copy").textContent="Copy failed"; }
+  setTimeout(()=>$("copy").textContent="Copy as table",1500);
+};
+document.querySelectorAll(".chip").forEach(ch=>ch.onclick=()=>{ $("req").value=EXAMPLES[ch.dataset.ex]; run(); });
+</script>
+</body>
+</html>
